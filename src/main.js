@@ -358,24 +358,94 @@ if (mouse && !calm) {
   })
 }
 
-/* Clock: what time it is here, and how far that is from the visitor */
+/* Clock: what time it is here in New Zealand, and how far that is from the visitor */
 function tick() {
-  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' }).format(new Date())
-  const gap = (330 + new Date().getTimezoneOffset()) / 60 // India is UTC+5:30, no daylight saving
+  const now = new Date()
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Pacific/Auckland', hour: '2-digit', minute: '2-digit' }).format(now)
+  const nzParts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Pacific/Auckland', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now).map(p => [p.type, Number(p.value)]))
+  const nzUtc = Date.UTC(nzParts.year, nzParts.month - 1, nzParts.day, nzParts.hour, nzParts.minute)
+  const localUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())
+  const gap = Math.round(((nzUtc - localUtc) / 36e5) * 2) / 2
   const hours = `${Math.abs(gap)} hour${Math.abs(gap) === 1 ? '' : 's'}`
-  $('.clock').textContent = `It’s ${time} for me in India. ` + (gap ? `I’m ${hours} ${gap > 0 ? 'ahead of' : 'behind'} you.` : 'Same time as you.')
+  $('.clock').textContent = `It’s ${time} for me in New Zealand. ` + (gap ? `I’m ${hours} ${gap > 0 ? 'ahead of' : 'behind'} you.` : 'Same time as you.')
 }
 tick()
 setInterval(tick, 15000)
 
-/* Copy email */
-$('.copy').addEventListener('click', async e => {
-  const btn = e.currentTarget
-  try {
-    await navigator.clipboard.writeText(btn.dataset.copy)
-    btn.textContent = 'Copied'
-  } catch {
-    btn.textContent = btn.dataset.copy // clipboard blocked: show it so it can be selected
+/* Copy email (works for both the footer button and the popup button) */
+$$('[data-copy]').forEach(btn => {
+  const original = btn.textContent
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy)
+      btn.textContent = 'Copied!'
+    } catch {
+      btn.textContent = btn.dataset.copy
+    }
+    setTimeout(() => { btn.textContent = original }, 2200)
+  })
+})
+
+/* Pop-up contact window */
+const popup = $('#contact-popup')
+const openBtns = $$('[data-open-popup]')
+const closeBtns = $$('[data-close-popup]')
+const briefForm = $('#brief-form')
+const selectedServices = new Set(['Reels'])
+let lastFocused = null
+
+function openPopup() {
+  if (!popup || !popup.hidden) return
+  lastFocused = document.activeElement
+  popup.hidden = false
+  popup.classList.remove('closing')
+  root.classList.add('popup-open')
+  lenis?.stop()
+  setTimeout(() => $('#brief-name')?.focus(), 80)
+}
+
+function closePopup() {
+  if (!popup || popup.hidden || popup.classList.contains('closing')) return
+  popup.classList.add('closing')
+  setTimeout(() => {
+    popup.hidden = true
+    popup.classList.remove('closing')
+    root.classList.remove('popup-open')
+    lenis?.start()
+    lastFocused?.focus?.()
+  }, 220)
+}
+
+openBtns.forEach(btn => btn.addEventListener('click', openPopup))
+closeBtns.forEach(btn => btn.addEventListener('click', closePopup))
+popup?.addEventListener('click', e => { if (e.target === popup) closePopup() })
+addEventListener('keydown', e => { if (e.key === 'Escape' && popup && !popup.hidden) closePopup() })
+
+$$('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    const service = chip.dataset.service
+    const next = chip.getAttribute('aria-pressed') !== 'true'
+    chip.setAttribute('aria-pressed', String(next))
+    if (next) selectedServices.add(service)
+    else selectedServices.delete(service)
+  })
+})
+
+briefForm?.addEventListener('submit', e => {
+  e.preventDefault()
+  const channel = e.submitter?.dataset.channel || 'whatsapp'
+  const name = $('#brief-name').value.trim() || 'Someone'
+  const message = $('#brief-msg').value.trim() || 'I have raw footage and would love to discuss editing options.'
+  const services = selectedServices.size ? [...selectedServices].join(', ') : 'Video editing'
+  const fullText = `Hey Yogaprabu!\n\nName/Brand: ${name}\nInterested in: ${services}\n\n${message}`
+
+  if (channel === 'whatsapp') {
+    window.open(`https://wa.me/64274495717?text=${encodeURIComponent(fullText)}`, '_blank', 'noopener,noreferrer')
+  } else {
+    const subject = encodeURIComponent(`Project enquiry from ${name} (${services})`)
+    window.location.href = `mailto:yogaprabu.pro@gmail.com?subject=${subject}&body=${encodeURIComponent(fullText)}`
   }
-  setTimeout(() => { btn.textContent = 'Copy email' }, 2200)
+  closePopup()
 })
