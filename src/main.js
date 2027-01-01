@@ -369,7 +369,7 @@ function tick() {
   const localUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())
   const gap = Math.round(((nzUtc - localUtc) / 36e5) * 2) / 2
   const hours = `${Math.abs(gap)} hour${Math.abs(gap) === 1 ? '' : 's'}`
-  $('.clock').textContent = `It’s ${time} for me in New Zealand. ` + (gap ? `I’m ${hours} ${gap > 0 ? 'ahead of' : 'behind'} you.` : 'Same time as you.')
+  $('.clock').textContent = `It’s ${time} for me in Hamilton, New Zealand. ` + (gap ? `I’m ${hours} ${gap > 0 ? 'ahead of' : 'behind'} you.` : 'Same time as you.')
 }
 tick()
 setInterval(tick, 15000)
